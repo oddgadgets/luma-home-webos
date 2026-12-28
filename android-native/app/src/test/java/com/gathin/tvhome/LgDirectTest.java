@@ -82,4 +82,10 @@ public class LgDirectTest {
         assertFalse(LgDirect.nativeTarget("", 1));
         assertFalse(LgDirect.nativeTarget(null, 2));
     }
+
+    @Test public void aPairedTvGetsAShortRegistrationWait() {
+        assertEquals(8, LgDirect.registerTimeout(true, false));
+        assertEquals(60, LgDirect.registerTimeout(true, true));
+        assertEquals(60, LgDirect.registerTimeout(false, false));
+    }
 }

@@ -502,12 +502,34 @@ final class LumaHome {
                 art == null ? activity.getDrawable(icon) : null, null, 0, () -> openSoundbarInput(source, name));
     }
 
+    /** The TV first, then the soundbar: while the TV stays on the Streamer, HDMI-CEC pulls the soundbar back
+     *  to TV sound. Once things settle, the soundbar is checked once more and switched again if CEC undid it. */
     private void openSoundbarInput(String source, String name) {
         SoundbarDirect bar = SoundbarDirect.get(activity);
-        LgDirect.get(activity).switchInput(bar.tvInput(), (ok, error) -> {
+        int port = bar.tvInput();
+        switchTv(port, true, () -> bar.select(source, (ok, error) -> {
+            if (!ok) { message(name + ": " + error); return; }
+            main.postDelayed(() -> recheck(source, name, port), RECHECK_MS);
+        }));
+    }
+
+    private static final long RECHECK_MS = 3000, RETRY_MS = 1500;
+
+    /** Switches the TV, trying once more after a moment (it can be slow to answer right after waking). */
+    private void switchTv(int port, boolean retry, Runnable then) {
+        LgDirect.get(activity).switchInput(port, (ok, error) -> {
+            if (!ok && retry) { main.postDelayed(() -> switchTv(port, false, then), RETRY_MS); return; }
             if (!ok) message(error == null ? "The TV did not switch input." : error);
+            then.run();
         });
-        bar.select(source, (ok, error) -> { if (!ok) message(name + ": " + error); });
+    }
+
+    /** Only while the TV still shows the soundbar's input, so it never undoes a switch made since. */
+    private void recheck(String source, String name, int port) {
+        LgDirect.get(activity).foregroundApp(app -> {
+            if (LumaLink.hdmiPort(app) != port) return;
+            SoundbarDirect.get(activity).ensure(source, (ok, error) -> { if (!ok) message(name + ": " + error); });
+        });
     }
 
     /** Opens an LG tile. The TV is asked directly first, so HDMI and LG apps work without Home Assistant;
@@ -1287,7 +1309,7 @@ final class LumaHome {
         return false;
     }
 
-    private void message(String text) { Toast.makeText(activity, text, Toast.LENGTH_SHORT).show(); }
+    private void message(String text) { Toast.makeText(activity, text, Toast.LENGTH_LONG).show(); }
     private int dp(int value) { return Math.round(value * activity.getResources().getDisplayMetrics().density); }
     private static JSONArray array(Object value) { return value instanceof JSONArray ? (JSONArray) value : new JSONArray(); }
     private static JSONObject parse(String value) { try { return new JSONObject(value); } catch (JSONException error) { return json(); } }

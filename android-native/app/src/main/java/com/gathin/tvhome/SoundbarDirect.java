@@ -173,6 +173,24 @@ final class SoundbarDirect {
         });
     }
 
+    /** Selects {@code source} again when the soundbar has left it (HDMI-CEC can move it back to TV sound).
+     *  A soundbar that can't be asked is left alone: the first switch already reported any problem. */
+    void ensure(String source, Done done) {
+        worker.execute(() -> {
+            String now;
+            try {
+                now = call("inputSelectControl", new JSONObject()).optString("inputSource");
+            } catch (Exception e) {
+                Log.d(TAG, "input check failed: " + e.getMessage());
+                post(done, true, null);
+                return;
+            }
+            if (now.isEmpty() || now.equals(source)) { post(done, true, null); return; }
+            Log.d(TAG, "soundbar left " + source + " for " + now + "; selecting it again");
+            select(source, done);
+        });
+    }
+
     /** Sets a sound mode; the soundbar needs a moment after an input change before it takes one. */
     private void applyMode(String mode) {
         if (mode == null || mode.isEmpty()) return;

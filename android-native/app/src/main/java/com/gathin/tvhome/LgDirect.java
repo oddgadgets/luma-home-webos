@@ -60,6 +60,8 @@ final class LgDirect {
     private final SharedPreferences prefs;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    /** The live watch reconnects on its own thread, so a tile press never waits behind it. */
+    private final ExecutorService watchWorker = Executors.newSingleThreadExecutor();
 
     /** Result of a command: ok, or a short message for the person holding the remote. */
     interface Done { void done(boolean ok, String message); }
@@ -178,7 +180,7 @@ final class LgDirect {
         synchronized (watchLock) {
             boolean start = watcher == null;
             watcher = listener;
-            if (start) { watchBackoff = 2000; worker.execute(this::openWatch); }
+            if (start) { watchBackoff = 2000; watchWorker.execute(this::openWatch); }
         }
     }
 
@@ -192,7 +194,7 @@ final class LgDirect {
         foreground = null;
     }
 
-    private final Runnable rewatch = () -> worker.execute(this::openWatch);
+    private final Runnable rewatch = () -> watchWorker.execute(this::openWatch);
 
     private void openWatch() {
         synchronized (watchLock) {
@@ -448,8 +450,9 @@ final class LgDirect {
     private void register(WebSocket ws, LinkedBlockingQueue<JSONObject> inbox, boolean signed) throws Exception {
         ws.sendText(json("type", "register", "id", "reg", "payload",
                 registration(manifest(), prefs.getString("client_key", ""), signed)).toString());
+        boolean prompted = false;
         while (true) {
-            JSONObject message = await(inbox, "reg", PAIR_TIMEOUT_S);
+            JSONObject message = await(inbox, "reg", registerTimeout(!prefs.getString("client_key", "").isEmpty(), prompted));
             String type = message.optString("type");
             if ("registered".equals(type)) {
                 String key = message.optJSONObject("payload") == null ? "" : message.optJSONObject("payload").optString("client-key");
@@ -463,10 +466,18 @@ final class LgDirect {
                 throw new PairingRefused("The LG TV refused LumaX. Accept the prompt on the TV, then try again.");
             }
             JSONObject body = message.optJSONObject("payload");
-            if (body != null && "PROMPT".equals(body.optString("pairingType")))
+            if (body != null && "PROMPT".equals(body.optString("pairingType"))) {
+                prompted = true;
                 main.post(() -> android.widget.Toast.makeText(context, "Allow LumaX on your LG TV (prompt on the TV screen).",
                         android.widget.Toast.LENGTH_LONG).show());
+            }
         }
+    }
+
+    /** Seconds to wait for the TV to accept LumaX: a minute while someone may be answering the pairing prompt,
+     *  otherwise a normal reply time, so a slow TV can't hold up the next command for a minute. */
+    static int registerTimeout(boolean paired, boolean prompted) {
+        return paired && !prompted ? REPLY_TIMEOUT_S : PAIR_TIMEOUT_S;
     }
 
     /** The registration payload: the saved key, and the signed or unsigned manifest. */
