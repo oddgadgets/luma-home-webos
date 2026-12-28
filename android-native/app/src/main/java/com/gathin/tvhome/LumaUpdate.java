@@ -44,8 +44,15 @@ import java.util.regex.Pattern;
  * sees it.
  */
 final class LumaUpdate {
-    static final String RELEASES_URL =
-            "https://api.github.com/repos/vibribbonee/luma-home-webos/releases?per_page=20";
+    /** The project's releases, under the account's name and then its old one (GitHub forwards it). */
+    static final String[] RELEASES_URLS = {
+            "https://api.github.com/repos/oddgadgets/luma-home-webos/releases?per_page=20",
+            "https://api.github.com/repos/vibribbonee/luma-home-webos/releases?per_page=20"};
+    /** Where an APK may come from: the release pages under either name, or GitHub's file host. */
+    private static final String[] DOWNLOADS = {
+            "https://github.com/oddgadgets/luma-home-webos/releases/download/",
+            "https://github.com/vibribbonee/luma-home-webos/releases/download/",
+            "https://objects.githubusercontent.com/"};
     private static final Pattern ASSET = Pattern.compile("lumax-native-preview_(\\d+(?:\\.\\d+)*)\\.apk");
     private static final Pattern TV_ASSET = Pattern.compile("com\\.spinoff\\.lumahome_(\\d+(?:\\.\\d+)*)_all\\.ipk");
     private static final long CHECK_INTERVAL_MS = 24L * 60 * 60 * 1000;
@@ -96,7 +103,7 @@ final class LumaUpdate {
         String installed = installedVersion();
         worker.execute(() -> {
             try {
-                JSONArray releases = new JSONArray(get(RELEASES_URL));
+                JSONArray releases = releases();
                 Release release = newest(releases, installed);
                 prefs.edit().putLong("checked", System.currentTimeMillis())
                         .putString("tv_latest", newestTv(releases)).apply();
@@ -292,6 +299,24 @@ final class LumaUpdate {
         else activity.registerReceiver(receiver, filter);
     }
 
+    private static JSONArray releases() throws IOException, JSONException {
+        IOException last = null;
+        for (String address : RELEASES_URLS) {
+            try {
+                return new JSONArray(get(address));
+            } catch (IOException e) {
+                last = e;
+            }
+        }
+        throw last;
+    }
+
+    static boolean downloadAllowed(String address) {
+        if (address == null) return false;
+        for (String prefix : DOWNLOADS) if (address.startsWith(prefix)) return true;
+        return false;
+    }
+
     private static String get(String address) throws IOException {
         HttpURLConnection connection = open(address, "application/vnd.github+json");
         try (InputStream in = connection.getInputStream()) {
@@ -302,7 +327,7 @@ final class LumaUpdate {
     }
 
     private static void download(String address, File target) throws IOException {
-        if (!address.startsWith("https://github.com/") && !address.startsWith("https://objects.githubusercontent.com/")) {
+        if (!downloadAllowed(address)) {
             throw new IOException("Unexpected download address");
         }
         HttpURLConnection connection = open(address, null);

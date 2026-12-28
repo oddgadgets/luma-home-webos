@@ -6,7 +6,7 @@
     "androidtv_remote"
   ],
   "codeowners": [
-    "@vibribbonee"
+    "@oddgadgets"
   ],
   "config_flow": true,
   "dependencies": [
@@ -16,10 +16,10 @@
     "http",
     "websocket_api"
   ],
-  "documentation": "https://github.com/vibribbonee/luma-home-webos#readme",
+  "documentation": "https://github.com/oddgadgets/luma-home-webos#readme",
   "integration_type": "device",
   "iot_class": "local_push",
-  "issue_tracker": "https://github.com/vibribbonee/luma-home-webos/issues",
+  "issue_tracker": "https://github.com/oddgadgets/luma-home-webos/issues",
   "requirements": [],
-  "version": "0.4.40"
+  "version": "0.4.41"
 }

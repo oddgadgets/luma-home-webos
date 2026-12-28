@@ -58,4 +58,16 @@ public class LumaUpdateTest {
         assertEquals("0.7.10", LumaUpdate.newestTv(releases));
         assertEquals("", LumaUpdate.newestTv(new JSONArray("[]")));
     }
+
+    @Test public void downloadsComeFromTheProjectUnderEitherName() {
+        assertTrue(LumaUpdate.downloadAllowed("https://github.com/oddgadgets/luma-home-webos/releases/download/v0.5.16-lumax/lumax-native-preview_0.5.16.apk"));
+        assertTrue(LumaUpdate.downloadAllowed("https://github.com/vibribbonee/luma-home-webos/releases/download/v0.5.15-lumax/lumax-native-preview_0.5.15.apk"));
+        assertFalse(LumaUpdate.downloadAllowed("https://github.com/someone-else/luma-home-webos/releases/download/x.apk"));
+        assertFalse(LumaUpdate.downloadAllowed("http://github.com/oddgadgets/luma-home-webos/releases/download/x.apk"));
+        assertFalse(LumaUpdate.downloadAllowed(null));
+    }
+
+    @Test public void asksTheNewNameFirst() {
+        assertTrue(LumaUpdate.RELEASES_URLS[0].contains("/repos/oddgadgets/"));
+    }
 }

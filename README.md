@@ -4,7 +4,7 @@
 
 A home screen for rooted LG webOS TVs: your apps and HDMI inputs in one dock, with room controls from Home Assistant.
 
-[![Add to Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=vibribbonee&repository=luma-home-webos&category=integration)
+[![Add to Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=oddgadgets&repository=luma-home-webos&category=integration)
 
 ![Luma Home: the clock, room readings and a dock with two HDMI inputs and two apps](docs/home.jpg)
 
@@ -22,7 +22,7 @@ Luma Home works on its own. Home Assistant adds room controls, voice and overlay
 
 ## Install
 
-1. In **Homebrew Channel → Settings → Add repository**, add the [catalog](https://raw.githubusercontent.com/vibribbonee/webos-homebrew-catalog/main/repo.json). Install **Luma Home** and **Luma Camera Overlay**. Or get both IPKs from [Releases](https://github.com/vibribbonee/luma-home-webos/releases/latest).
+1. In **Homebrew Channel → Settings → Add repository**, add the [catalog](https://raw.githubusercontent.com/oddgadgets/webos-homebrew-catalog/main/repo.json). Install **Luma Home** and **Luma Camera Overlay**. Or get both IPKs from [Releases](https://github.com/oddgadgets/luma-home-webos/releases/latest).
 2. Open Luma Home. **Settings → Setup** lists what's left.
 
 ### With Home Assistant
@@ -35,7 +35,7 @@ Choose the room's controls in that card or under **Luma Home → Configure**.
 
 ### With LumaX
 
-Install the APK from the newest [LumaX release](https://github.com/vibribbonee/luma-home-webos/releases?q=lumax) on the Streamer. In LumaX, open **Settings → LG TV** and accept the prompt on the TV. From then on:
+Install the APK from the newest [LumaX release](https://github.com/oddgadgets/luma-home-webos/releases?q=lumax) on the Streamer. In LumaX, open **Settings → LG TV** and accept the prompt on the TV. From then on:
 
 - Tap Home for the Streamer, hold it for Room controls. Swap them in **Settings → Remote and assistant**.
 - Settings, pinned apps and hidden apps stay the same on both.

@@ -38,7 +38,7 @@ import java.util.concurrent.Executors;
  */
 final class LumaPictureSearch {
     private static final String TAG = "LumaPicture";
-    private static final String USER_AGENT = "LumaX (https://github.com/vibribbonee/luma-home-webos)";
+    private static final String USER_AGENT = "LumaX (https://github.com/oddgadgets/luma-home-webos)";
     private final Activity activity;
     private final LumaTileArt artwork;
     private final Handler main = new Handler(Looper.getMainLooper());

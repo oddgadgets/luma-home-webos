@@ -14,7 +14,7 @@ LumaX works on its own. It gets better together with:
 
 ## Install
 
-1. Install the APK from the newest [LumaX release](https://github.com/vibribbonee/luma-home-webos/releases?q=lumax).
+1. Install the APK from the newest [LumaX release](https://github.com/oddgadgets/luma-home-webos/releases?q=lumax).
 2. Open LumaX and go to **Settings → LumaX settings → Setup**. It lists what's left to do.
 
 Updates show up under **Settings → LumaX settings → System → Software update**.
