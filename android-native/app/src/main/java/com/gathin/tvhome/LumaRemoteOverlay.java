@@ -45,6 +45,8 @@ final class LumaRemoteOverlay {
     private boolean connecting;
     private boolean pendingControls;
     private String connectionStatus = "Starting";
+    /** Why the last connection to Home Assistant failed; null once connected or while the first try runs. */
+    private String failure;
     private String rendererId = "";
     private boolean relayReady;
     private boolean supportsRendererHeartbeat;
@@ -79,7 +81,7 @@ final class LumaRemoteOverlay {
         context = service;
         controlsTimeout = () -> {
             pendingControls = false;
-            Toast.makeText(context, "Room controls could not connect to Home Assistant.", Toast.LENGTH_SHORT).show();
+            Toast.makeText(context, unavailable(failure), Toast.LENGTH_LONG).show();
         };
         options = service.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         ContextThemeWrapper theme = new ContextThemeWrapper(service, R.style.Theme_TvHome);
@@ -211,6 +213,7 @@ final class LumaRemoteOverlay {
         socket.open(address, token, () -> {
             connecting = false;
             connectionStatus = "Connected";
+            failure = null;
             if (tv.isEmpty()) {
                 openPendingControls();
                 return;
@@ -242,7 +245,14 @@ final class LumaRemoteOverlay {
             });
         }, reason -> {
             connectionStatus = reason;
+            failure = reason;
             connecting = false;
+            // Someone is waiting for Room controls: tell them now instead of after the timeout.
+            if (pendingControls) {
+                pendingControls = false;
+                main.removeCallbacks(controlsTimeout);
+                Toast.makeText(context, unavailable(reason), Toast.LENGTH_LONG).show();
+            }
             if (!direct()) {
                 webosQuickActive = false;
                 webosHoldConfirm = false;
@@ -551,10 +561,7 @@ final class LumaRemoteOverlay {
                     Toast.makeText(context, "Connect Home Assistant in LumaX settings to use Room controls.", Toast.LENGTH_LONG).show();
                     return;
                 }
-                pendingControls = true;
-                main.removeCallbacks(controlsTimeout);
-                main.postDelayed(controlsTimeout, 6500);
-                if (!connecting) connect();
+                waitForHomeAssistant();
                 return;
             }
             show();
@@ -569,13 +576,28 @@ final class LumaRemoteOverlay {
                 Toast.makeText(context, "Connect Home Assistant first.", Toast.LENGTH_SHORT).show();
                 return;
             }
-            pendingControls = true;
-            main.removeCallbacks(controlsTimeout);
-            main.postDelayed(controlsTimeout, 6500);
-            if (!connecting) connect();
-            Log.d(TAG, "Room controls waiting for Home Assistant");
+            waitForHomeAssistant();
         } else if (paired()) route("quick", this::show);
         else show();
+    }
+
+    /** Room controls wait for Home Assistant. When the last try already failed, it says so at once (and tries
+     *  again in the background, so the next press works once it's back). */
+    private void waitForHomeAssistant() {
+        if (failure != null && !socket.isReady()) {
+            Toast.makeText(context, unavailable(failure), Toast.LENGTH_LONG).show();
+            if (!connecting) connect();
+            return;
+        }
+        pendingControls = true;
+        main.removeCallbacks(controlsTimeout);
+        main.postDelayed(controlsTimeout, 6500);
+        if (!connecting) connect();
+        Log.d(TAG, "Room controls waiting for Home Assistant");
+    }
+
+    static String unavailable(String reason) {
+        return "Room controls: " + (reason == null || reason.isEmpty() ? "Home Assistant didn't answer." : reason);
     }
 
     private void openPendingControls() {
