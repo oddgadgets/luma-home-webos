@@ -239,3 +239,13 @@ class StreamerOverlayTest(unittest.IsolatedAsyncioTestCase):
         router.unsubscribe(key)
         self.assertIsNone(await request)
         self.assertFalse(router.pending)
+
+
+class LumaxEventTest(unittest.TestCase):
+    def test_event_data_keeps_known_keys_short(self):
+        data = lumax.event_data({'type': 'luma_home/lumax/event', 'id': 7, 'item': 'soundbar.HDMI_IN1', 'action': 'tile_pressed',
+                                 'where': 'tv', 'name': 'x' * 300, 'extra': 'dropped'})
+        self.assertEqual(set(data), {'action', 'where', 'id', 'name', 'device'})
+        self.assertEqual(data['id'], 'soundbar.HDMI_IN1')
+        self.assertEqual(len(data['name']), 200)
+        self.assertEqual(data['device'], '')

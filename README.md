@@ -48,6 +48,17 @@ Install the APK from the newest [LumaX release](https://github.com/vibribbonee/l
 - `luma_home.show_camera`: a camera overlay for a set time.
 - `assist_satellite.announce`: a spoken announcement.
 
+## Home Assistant events
+
+With Home Assistant connected, LumaX fires `lumax_event` when a tile is pressed or an app opens or closes. Use it as an **Event** trigger.
+
+| Field | Values |
+|---|---|
+| `action` | `tile_pressed`, `app_opened`, `app_closed` |
+| `where` | `streamer` or `tv` |
+| `id` | App package (`com.netflix.ninja`), TV app (`com.webos.app.hdmi2`) or tile (`soundbar.HDMI_IN1`) |
+| `name` | The name shown, when known |
+
 [All actions](custom_components/luma_home/services.yaml) · [Wallpaper credits](src/com.spinoff.lumahome/licenses/wallpapers.txt) · [Icon and library credits](vendor/README.md)
 
 Tested on LG UP78 (43UP78006LB), webOS 6.3.2-425.

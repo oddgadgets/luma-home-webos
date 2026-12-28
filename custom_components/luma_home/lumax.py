@@ -74,6 +74,13 @@ def is_active_input(source, settings, port):
     )
 
 
+def event_data(msg):
+    """The lumax_event data from a LumaX message, each value kept short. The message's "id" numbers the
+    websocket message, so the tile or app comes in as "item" and leaves as the event's "id"."""
+    return {key: str(msg.get('item' if key == 'id' else key) or '')[:200]
+            for key in ('action', 'where', 'id', 'name', 'device')}
+
+
 def tv_can_render(state):
     """Require a reachable, powered-on TV before opening a visual overlay."""
     return state not in (None, 'off', 'unavailable', 'unknown')

@@ -122,6 +122,7 @@ final class LumaRemoteOverlay {
     private void tvShows(String app) {
         String before = tvApp;
         tvApp = app;
+        tvEvents(app);
         // The soundbar's sound mode follows the input (Game for a console behind it, the TV mode elsewhere).
         if (before != null && !before.equals(app) && !LumaLink.OVERLAY.equals(app) && !LumaLink.OVERLAY.equals(before))
             SoundbarDirect.get(context).follow(LumaLink.hdmiPort(app));
@@ -490,6 +491,17 @@ final class LumaRemoteOverlay {
             Log.d(TAG, "LG relay " + key + (accepted ? " delivered" : " unavailable"));
             if (!accepted && !nativeNavigation) webosQuickActive = false;
         });
+    }
+
+    /** The TV app or input last told to Home Assistant; Luma's overlay over it doesn't count as a change. */
+    private String tvEventApp;
+
+    private void tvEvents(String app) {
+        if (app == null || app.isEmpty() || LumaLink.OVERLAY.equals(app) || app.equals(tvEventApp)) return;
+        LumaEvents events = LumaEvents.get(context);
+        if (tvEventApp != null) events.send(LumaEvents.APP_CLOSED, LumaEvents.TV, tvEventApp, null);
+        events.send(LumaEvents.APP_OPENED, LumaEvents.TV, app, null);
+        tvEventApp = app;
     }
 
     boolean closeControls() {

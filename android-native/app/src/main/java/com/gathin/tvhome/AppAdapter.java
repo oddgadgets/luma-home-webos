@@ -547,6 +547,9 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     /** Opens the tile's activity by explicit component, with no extras: a card can name nothing else. */
     @SuppressWarnings("deprecation")
     private void launch(Entry e) {
+        if (e.kind != Entry.HOME_SETTINGS)
+            LumaEvents.get(ctx).send(LumaEvents.TILE_PRESSED, e.remoteLaunch != null ? LumaEvents.TV : LumaEvents.STREAMER,
+                    LumaEvents.tileId(e.pkg), e.label);
         if (e.remoteLaunch != null) {
             e.remoteLaunch.run();
             return;

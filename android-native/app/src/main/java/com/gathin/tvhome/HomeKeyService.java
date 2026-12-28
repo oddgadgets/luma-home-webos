@@ -297,6 +297,7 @@ public class HomeKeyService extends AccessibilityService {
 
     @Override
     public void onDestroy() {
+        if (haListening) getSharedPreferences("lumax", MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(haChanged);
         if (running == this) running = null;
         RemoteKeys.release(this);
         stopWaitingForUnlock();
@@ -347,6 +348,10 @@ public class HomeKeyService extends AccessibilityService {
     }
 
     private void loadConfig() {
+        if (!haListening) {
+            haListening = true;
+            getSharedPreferences("lumax", MODE_PRIVATE).registerOnSharedPreferenceChangeListener(haChanged);
+        }
         // Keycodes and the panel choice can also come from a theme; theme.sh restarts this service.
         Config config = Config.load(this);
         // restore_key_services: note that this helper runs, so Home can put it back after a force stop. Here, not
@@ -403,16 +408,31 @@ public class HomeKeyService extends AccessibilityService {
                 stockHome.add(result.activityInfo.name);
             }
         }
+        updateWindowEvents();
+    }
+
+    /** Window changes reach this service only while something uses them: the stock home redirect,
+     *  power_on_home, app_keys "front:" entries, or Home Assistant (lumax_event app opened / closed). */
+    private void updateWindowEvents() {
         AccessibilityServiceInfo info = getServiceInfo();
         if (info == null) return;
         int events = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED;
-        if (!stockHome.isEmpty() || !powerOnLiveTv.isEmpty() || watchForegroundApps) {
+        haEvents = LumaEvents.wanted(this);
+        if (!stockHome.isEmpty() || !powerOnLiveTv.isEmpty() || watchForegroundApps || haEvents) {
             info.eventTypes |= events;
         } else {
             info.eventTypes &= ~events;
+            frontPackage = "";
         }
         setServiceInfo(info);
     }
+
+    /** Home Assistant set up or removed in LumaX: start or stop following the app in front. */
+    private final android.content.SharedPreferences.OnSharedPreferenceChangeListener haChanged =
+            (prefs, key) -> updateWindowEvents();
+    private boolean haListening;
+    /** Home Assistant is set up, read once per change: the token check decrypts, too slow for every window. */
+    private boolean haEvents;
 
     /** A tap's target: the "front:" entry while the button's own app is already in front, else the usual one. */
     private String inFront(Map<Integer, String> keys, Map<Integer, String> front, int code) {
@@ -510,13 +530,15 @@ public class HomeKeyService extends AccessibilityService {
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
         if (event.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
-        // app_keys "front:" entries: only activities count, so a toast or the volume bar doesn't change the app in front.
-        if ((!frontAppKeys.isEmpty() || !frontAppScancodes.isEmpty())
-                && event.getPackageName() != null && event.getClassName() != null) {
+        // The app in front, for app_keys "front:" entries and Home Assistant's lumax_event. Only activities count,
+        // so a toast or the volume bar doesn't change the app in front.
+        if ((watchForegroundApps || haEvents) && event.getPackageName() != null && event.getClassName() != null) {
             try {
                 ComponentName window = new ComponentName(event.getPackageName().toString(), event.getClassName().toString());
                 getPackageManager().getActivityInfo(window, 0);
+                String before = frontPackage;
                 frontPackage = window.getPackageName();
+                if (!frontPackage.equals(before)) appEvents(before, frontPackage);
             } catch (PackageManager.NameNotFoundException notAnActivity) {
                 // a dialog, panel or overlay: the app under it is still in front
             }
@@ -531,6 +553,23 @@ public class HomeKeyService extends AccessibilityService {
         if (cls != null && stockHomePackage.contentEquals(
                 event.getPackageName() == null ? "" : event.getPackageName()) && stockHome.contains(cls.toString())) {
             openHome();
+        }
+    }
+
+    /** Another app came to the front on the Streamer. LumaX itself is Home, not an app: opening Home only
+     *  closes the app before it. */
+    private void appEvents(String before, String now) {
+        LumaEvents events = LumaEvents.get(this);
+        String self = getPackageName();
+        if (!before.isEmpty() && !before.equals(self)) events.send(LumaEvents.APP_CLOSED, LumaEvents.STREAMER, before, appName(before));
+        if (!now.equals(self)) events.send(LumaEvents.APP_OPENED, LumaEvents.STREAMER, now, appName(now));
+    }
+
+    private String appName(String pkg) {
+        try {
+            return getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(pkg, 0)).toString();
+        } catch (PackageManager.NameNotFoundException e) {
+            return "";
         }
     }
 

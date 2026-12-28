@@ -5,8 +5,8 @@ import probatio as vol
 from homeassistant.core import callback
 from homeassistant.components import websocket_api
 from homeassistant.exceptions import HomeAssistantError
-from .const import DOMAIN
-from .lumax import assist_reply_speaker
+from .const import DOMAIN, LUMAX_ACTIONS, LUMAX_EVENT
+from .lumax import assist_reply_speaker, event_data
 
 def resolve(hass,msg):
     entries=hass.data.get(DOMAIN,{})
@@ -178,6 +178,17 @@ async def lumax_subscribe(hass, connection, msg):
     connection.send_result(msg['id'], {'renderer': key})
     tv.reconcile_quick_panel()
 
+@websocket_api.websocket_command({vol.Required('type'): 'luma_home/lumax/event',
+                                  vol.Required('action'): vol.In(LUMAX_ACTIONS),
+                                  vol.Required('where'): vol.In(['streamer', 'tv']),
+                                  vol.Required('item'): str,
+                                  vol.Optional('name'): str, vol.Optional('device'): str})
+@callback
+def lumax_event(hass, connection, msg):
+    """LumaX tells what happens on screen; automations trigger on the lumax_event it becomes."""
+    hass.bus.async_fire(LUMAX_EVENT, event_data(msg), context=connection.context(msg))
+    connection.send_result(msg['id'], {})
+
 @websocket_api.websocket_command({vol.Required('type'): 'luma_home/lumax/keepalive',
                                   vol.Required('renderer'): str, **COMMON})
 @websocket_api.async_response
@@ -297,4 +308,4 @@ async def voice_display(hass, connection, msg):
 
 @callback
 def async_register(hass):
-    for fn in (get_config,get_catalog_artwork,set_config,subscribe,report,states,list_tvs,voice_config,voice_display,voice_reply,pair,announcement_result,lumax_subscribe,lumax_keepalive,lumax_ack,quick_subscribe,quick_keepalive,quick_key):websocket_api.async_register_command(hass,fn)
+    for fn in (get_config,get_catalog_artwork,set_config,subscribe,report,states,list_tvs,voice_config,voice_display,voice_reply,pair,announcement_result,lumax_subscribe,lumax_event,lumax_keepalive,lumax_ack,quick_subscribe,quick_keepalive,quick_key):websocket_api.async_register_command(hass,fn)

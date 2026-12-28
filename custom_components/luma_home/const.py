@@ -5,6 +5,9 @@ import re
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 DOMAIN='luma_home'
+# Fired for LumaX: a tile pressed, or an app opened or closed on the Streamer or the TV.
+LUMAX_EVENT='lumax_event'
+LUMAX_ACTIONS=('tile_pressed','app_opened','app_closed')
 APP='com.spinoff.lumahome'
 OVERLAY=APP+'.overlay'
 PLATFORMS=['button','switch','select','number','sensor','binary_sensor','notify','assist_satellite']
