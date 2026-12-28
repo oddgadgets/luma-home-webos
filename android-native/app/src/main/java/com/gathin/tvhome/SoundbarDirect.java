@@ -163,13 +163,13 @@ final class SoundbarDirect {
                     post(done, false, off.getMessage());
                     return;
                 } catch (Exception e) {
-                    error = e.getMessage();
+                    error = LgDirect.why(e, "The soundbar");
                     Log.d(TAG, "select via " + host() + " failed: " + e);
                     // DHCP may have moved it: find it again by its id, then retry once.
                     if (attempt == 0 && !relocate()) break;
                 }
             }
-            post(done, false, error == null ? "The soundbar was not found on the network." : error);
+            post(done, false, error == null ? LgDirect.unreachable("The soundbar") : error);
         });
     }
 
@@ -202,7 +202,7 @@ final class SoundbarDirect {
         });
     }
 
-    static final class IpControlOff extends Exception {
+    static final class IpControlOff extends IllegalStateException {
         IpControlOff() { super("Turn on IP control for the soundbar in the SmartThings app."); }
     }
 

@@ -1,5 +1,6 @@
 """The TV's direct soundbar control (tools/soundbar.py)."""
 import importlib.util
+import json
 import os
 import tempfile
 import unittest
@@ -110,7 +111,7 @@ class SoundbarTest(unittest.TestCase):
     def test_a_soundbar_that_is_gone_says_so(self):
         self.sb.save(SETUP)
         with mock.patch.object(self.sb, 'rpc', FakeBar(at='nowhere').rpc), mock.patch.object(self.sb, 'find', lambda wanted: None):
-            with self.assertRaisesRegex(IOError, 'not found'):
+            with self.assertRaisesRegex(IOError, "can't be reached"):
                 self.sb.select('HDMI_IN1')
 
     def test_ip_control_off_is_explained(self):
@@ -157,6 +158,21 @@ class SoundbarTest(unittest.TestCase):
         self.sb.save(SETUP)
         with mock.patch.object(self.sb, 'rpc', FakeBar(at='nowhere').rpc):
             self.sb.follow(1)
+
+    def test_a_refused_token_means_ip_control_is_off(self):
+        def refused(host, method, params=None, timeout=5):
+            raise self.sb.HTTPError('https://192.0.2.10:1516/', 400, 'Bad Request', None, None)
+
+        with mock.patch.object(self.sb, 'rpc', refused):
+            with self.assertRaisesRegex(IOError, 'IP control'):
+                self.sb.command('192.0.2.10', 'powerControl')
+
+    def test_the_screen_never_shows_a_raw_network_error(self):
+        self.sb.save(SETUP)
+        with mock.patch.object(self.sb, 'rpc', FakeBar(at='nowhere').rpc), \
+                mock.patch.object(self.sb, 'find', lambda wanted: '192.0.2.10'), mock.patch('builtins.print') as shown:
+            self.assertEqual(self.sb.main(['soundbar.py', 'select-only', 'HDMI_IN1']), 1)
+        self.assertEqual(json.loads(shown.call_args[0][0])['error'], self.sb.UNREACHABLE)
 
     def test_unknown_inputs_are_refused(self):
         self.sb.save(SETUP)

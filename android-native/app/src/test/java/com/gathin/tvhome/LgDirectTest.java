@@ -26,6 +26,15 @@ public class LgDirectTest {
         assertEquals("192.0.2.186", target.host);
     }
 
+    @Test public void failedCallsAreExplainedWithoutAddresses() {
+        assertEquals("The LG TV can't be reached. Is it on?",
+                LgDirect.why(new java.net.ConnectException("failed to connect to /192.0.2.186 (port 3001)"), "The LG TV"));
+        assertEquals("The LG TV did not answer.", LgDirect.why(new IllegalStateException("The LG TV did not answer."), "The LG TV"));
+        assertEquals("Turn on IP control for the soundbar in the SmartThings app.",
+                LgDirect.why(new SoundbarDirect.IpControlOff(), "The soundbar"));
+        assertEquals("The soundbar can't be reached. Is it on?", LgDirect.why(new IllegalStateException(), "The soundbar"));
+    }
+
     @Test public void ignoresOtherSsdpDevices() {
         assertNull(LgDirect.parseSsdp("HTTP/1.1 200 OK\r\nST: urn:schemas-upnp-org:device:MediaRenderer:1\r\nUSN: uuid:x\r\n", "10.0.0.2"));
         assertNull(LgDirect.parseSsdp(REPLY.replace("USN", "XSN"), "10.0.0.2"));

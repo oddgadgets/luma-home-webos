@@ -24,9 +24,10 @@ import threading
 import time
 
 try:
+    from urllib.error import HTTPError
     from urllib.request import Request, urlopen
 except ImportError:  # Python 2 on older webOS
-    from urllib2 import Request, urlopen
+    from urllib2 import HTTPError, Request, urlopen
 
 ROOT = os.environ.get('LUMA_ROOT', '/var/lib/webosbrew/lumahome')
 CONFIG = ROOT + '/soundbar.json'
@@ -36,6 +37,11 @@ try:
     TEXT = (str, unicode)  # noqa: F821 - Python 2
 except NameError:
     TEXT = (str,)
+UNREACHABLE = "The soundbar can't be reached. Is it on?"
+
+
+class Told(IOError):
+    """An error whose text is meant for the screen."""
 
 
 def valid(cfg):
@@ -114,13 +120,18 @@ def rpc(host, method, params=None, timeout=5):
 
 def command(host, method, **params):
     """One authorised call; IP control hands out one token at a time, so get a fresh one."""
-    token = rpc(host, 'createAccessToken').get('result', {}).get('AccessToken')
+    try:
+        token = rpc(host, 'createAccessToken').get('result', {}).get('AccessToken')
+    except HTTPError as error:
+        if error.code != 400:
+            raise
+        token = None  # its answer while IP control is off
     if not token:
-        raise IOError('Turn on IP control for the soundbar in the SmartThings app.')
+        raise Told('Turn on IP control for the soundbar in the SmartThings app.')
     params['AccessToken'] = token
     reply = rpc(host, method, params)
     if 'result' not in reply:
-        raise IOError('The soundbar refused %s' % method)
+        raise Told('The soundbar refused %s' % method)
     return reply['result']
 
 
@@ -185,7 +196,7 @@ def switch_tv(port):
 def select(source, cfg=None, switch=True):
     cfg = cfg or load()
     if cfg is None:
-        raise IOError('No soundbar set up. Choose one in LumaX settings.')
+        raise Told('No soundbar set up. Choose one in LumaX settings.')
     if source not in SOURCES:
         raise ValueError('Unknown soundbar input')
     if switch:
@@ -195,7 +206,7 @@ def select(source, cfg=None, switch=True):
             if command(cfg['host'], 'powerControl').get('power') != 'powerOn':
                 command(cfg['host'], 'powerControl', power='powerOn')
             if command(cfg['host'], 'inputSelectControl', inputSource=source).get('success') is False:
-                raise IOError('The soundbar does not offer that input.')
+                raise Told('The soundbar does not offer that input.')
             set_mode(cfg, input_mode(cfg, source))
             return cfg['host']
         except (IOError, OSError, ValueError, socket.error):
@@ -203,7 +214,7 @@ def select(source, cfg=None, switch=True):
                 raise
             moved = find(cfg['id'])
             if not moved:
-                raise IOError('The soundbar was not found on the network.')
+                raise Told(UNREACHABLE)
             cfg = dict(cfg, host=moved)
             save(cfg)
 
@@ -252,7 +263,7 @@ def main(argv):
         try:
             select(argv[2], switch=argv[1] == 'select')
         except Exception as error:  # noqa: BLE001 - reported to the launcher as text
-            print(json.dumps({'ok': False, 'error': str(error)}))
+            print(json.dumps({'ok': False, 'error': str(error) if isinstance(error, Told) else UNREACHABLE}))
             return 1
         print(json.dumps({'ok': True}))
         return 0

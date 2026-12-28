@@ -117,11 +117,11 @@ final class LgDirect {
                     main.post(() -> done.accept(result, null));
                     return;
                 } catch (PairingRefused e) {
-                    String why = e.getMessage();
+                    String why = why(e, TV);
                     main.post(() -> done.accept(null, why));
                     return;
                 } catch (Exception e) {
-                    error = e.getMessage();
+                    error = why(e, TV);
                     Log.d(TAG, "request via saved " + host + " failed: " + e);
                 }
             }
@@ -134,11 +134,11 @@ final class LgDirect {
                     main.post(() -> done.accept(result, null));
                     return;
                 } catch (Exception e) {
-                    error = e.getMessage();
+                    error = why(e, TV);
                     Log.d(TAG, "request via " + target.host + " failed: " + e);
                 }
             }
-            String message = error == null ? "The LG TV was not found on the network." : error;
+            String message = error == null ? unreachable(TV) : error;
             main.post(() -> done.accept(null, message));
         });
     }
@@ -275,7 +275,7 @@ final class LgDirect {
                 reply(done, true, null);
             } catch (Exception e) {
                 closeKeysNow();
-                reply(done, false, e.getMessage());
+                reply(done, false, why(e, TV));
             }
         });
     }
@@ -401,7 +401,7 @@ final class LgDirect {
         throw first;
     }
 
-    private static final class PairingRefused extends Exception {
+    private static final class PairingRefused extends IllegalStateException {
         PairingRefused(String message) { super(message); }
     }
 
@@ -514,6 +514,16 @@ final class LgDirect {
         boolean sameTv = target.uuid.equals(prefs.getString("uuid", ""));
         if (saved.isEmpty() || !sameTv) prefs.edit().putString("cert", seen).apply();
         else if (!saved.equals(seen)) throw new PairingRefused("The LG TV's identity changed. Pair it again in LumaX settings.");
+    }
+
+    private static final String TV = "The LG TV";
+
+    static String unreachable(String device) { return device + " can't be reached. Is it on?"; }
+
+    /** What to show for a failed call: our own messages are IllegalStateExceptions; Android's name addresses and
+     *  ports ("failed to connect to /…"), which helps nobody on a TV. */
+    static String why(Exception e, String device) {
+        return e instanceof IllegalStateException && e.getMessage() != null ? e.getMessage() : unreachable(device);
     }
 
     static String fingerprint(byte[] der) throws Exception {
